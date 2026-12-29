@@ -49,6 +49,13 @@
         .rel-act { flex: none; text-align: right; min-width: 110px; }
         .rel-act .state { display: block; font-size: 11px; color: var(--ink-soft); margin-top: 3px; }
         .rel-act .state.err { color: var(--red); }
+        /* "a newer launcher exists" strip, at the top of the page; its button scrolls to that release */
+        .update-banner { position: relative; z-index: 1; width: calc(100% - 32px); margin: 19px auto 0; padding: 8px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff4d6; border: 2px solid var(--orange); border-radius: 18px; color: var(--blue-dark); font-size: 13px; }
+        .update-banner[hidden] { display: none; }
+        .update-banner .ub-text { flex: 1; min-width: 200px; font-weight: 700; }
+        .rel-item.flash { animation: rel-flash 1.8s ease-out; }
+        @keyframes rel-flash { 0%, 40% { background: #fff4d6; } 100% { background: transparent; } }
+        @media (prefers-reduced-motion: reduce) { .rel-item.flash { animation: none; background: #fff4d6; } }
         .ticker-bar { position: relative; z-index: 1; margin: 18px 20px 16px; padding: 7px 18px; display: flex; align-items: center; gap: 10px; background: var(--foot); color: var(--blue-dark); border-radius: 18px; font-size: 12px; }
         .ticker-label { flex: none; color: #fff; background: var(--orange); font-size: 10px; font-weight: 700; padding: 0 6px; line-height: 15px; border-radius: 2px; }
         .ticker-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -66,6 +73,12 @@
             <span class="badge">v116 Pure Native</span>
         </div>
     </header>
+
+    <div class="update-banner" id="update-banner" role="status" hidden>
+        <span class="tag hot">CÓ PHIÊN BẢN MỚI</span>
+        <span class="ub-text" id="ub-text"></span>
+        <button type="button" class="btn small primary" id="ub-go">Xem phiên bản mới</button>
+    </div>
 
     <div class="content-grid">
         <section class="card">
@@ -181,8 +194,14 @@
                 hint.textContent = text;
             }
             var cur = current && parse(current);
+            /* the strip at the top: only inside the launcher (it knows the running version) and only when the newest release is ahead of it */
+            var banner = document.getElementById('update-banner');
+            var ahead = !!(host && cur && cmp(releases[0].v, cur) > 0);
+            banner.hidden = !ahead;
+            if (ahead) document.getElementById('ub-text').textContent = 'Đã có launcher v' + releases[0].text + ' (đang dùng v' + current + ').';
             releases.forEach(function (r, i) {
                 var li = document.createElement('li'); li.className = 'rel-item';
+                if (i === 0) li.id = 'rel-latest';
                 var main = document.createElement('div'); main.className = 'rel-main';
                 var t = document.createElement('div'); t.className = 'rel-title'; t.textContent = 'v' + r.text;
                 if (i === 0) { var n = document.createElement('span'); n.className = 'tag hot'; n.textContent = 'MỚI NHẤT'; t.appendChild(n); }
@@ -225,6 +244,14 @@
                 list.appendChild(li);
             });
         }
+
+        document.getElementById('ub-go').onclick = function () {
+            var row = document.getElementById('rel-latest');
+            if (!row) return;
+            var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            row.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
+            row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+        };
 
         if (host) {
             host.addEventListener('message', function (e) {
